@@ -71,50 +71,73 @@ namespace crg
 		*	The root node of the graph.
 		*\param[in] context
 		*	The context used to create the Vulkan objects.
+		*\param maxFramesInFlight
+		*	The maximum number of frames that can be in flight (clamped to at least 1).
+		*	Each frame in flight gets its own command buffer, fence and signal semaphore,
+		*	so run() only waits for the frame submitted maxFramesInFlight runs ago.
 		*/
 		CRG_API RunnableGraph( FrameGraph & graph
 			, GraphNodePtrArray nodes
 			, RootNode rootNode
-			, GraphContext & context );
+			, GraphContext & context
+			, uint32_t maxFramesInFlight = 1u );
 		CRG_API ~RunnableGraph()noexcept;
 		/**
 		*\brief
-		*	Records the passes commands into the graph's command buffer.
+		*	Records the passes commands for the current frame.
 		*\remarks
+		*	Waits for the GPU to be done with the current frame's previous submission.
 		*	The final states of the graph dependencies are used as initial states,
 		*	and the final states of this recording are registered in the FrameGraph.
 		*/
 		CRG_API void record();
 		/**
 		*\brief
+		*	Waits for all submitted frames to complete, and runs their pending deletions.
+		*\remarks
+		*	Called by the destructor.
+		*	Call it before destroying or modifying resources that submitted frames may still use.
+		*/
+		CRG_API void waitIdle();
+		/**
+		*\brief
 		*	Updates the paged buffers, records the graph, and submits it to the given queue.
+		*\remarks
+		*	Uses the current frame in flight slot (see getFrameIndex()), waiting only for that slot's previous submission,
+		*	then moves to the next slot.
 		*\param[in] queue
 		*	The queue receiving the command buffer.
 		*\return
-		*	The semaphore to wait for, before using the graph's results.
+		*	The semaphore to wait for, before using the graph's results (owned by the submitted frame in flight).
 		*/
 		CRG_API SemaphoreWaitArray run( VkQueue queue );
 		/**
 		*\brief
 		*	Updates the paged buffers, records the graph, and submits it to the given queue.
+		*\remarks
+		*	Uses the current frame in flight slot (see getFrameIndex()), waiting only for that slot's previous submission,
+		*	then moves to the next slot.
 		*\param[in] toWait
 		*	The semaphore to wait for, before running the graph (ignored if its semaphore is null).
 		*\param[in] queue
 		*	The queue receiving the command buffer.
 		*\return
-		*	The semaphore to wait for, before using the graph's results.
+		*	The semaphore to wait for, before using the graph's results (owned by the submitted frame in flight).
 		*/
 		CRG_API SemaphoreWaitArray run( SemaphoreWait toWait
 			, VkQueue queue );
 		/**
 		*\brief
 		*	Updates the paged buffers, records the graph, and submits it to the given queue.
+		*\remarks
+		*	Uses the current frame in flight slot (see getFrameIndex()), waiting only for that slot's previous submission,
+		*	then moves to the next slot.
 		*\param[in] toWait
 		*	The semaphores to wait for, before running the graph.
 		*\param[in] queue
 		*	The queue receiving the command buffer.
 		*\return
-		*	The semaphore to wait for, before using the graph's results.
+		*	The semaphore to wait for, before using the graph's results (owned by the submitted frame in flight).
 		*/
 		CRG_API SemaphoreWaitArray run( SemaphoreWaitArray const & toWait
 			, VkQueue queue );
@@ -362,19 +385,44 @@ namespace crg
 		}
 		/**
 		*\return
-		*	The fence signaled when the graph submission is complete.
+		*	The fence of the last submitted frame.
 		*/
 		Fence & getFence()noexcept
 		{
-			return m_fence;
+			return m_frames[m_lastSubmittedFrame].fence;
 		}
 		/**
 		*\return
-		*	The fence signaled when the graph submission is complete.
+		*	The fence of the last submitted frame.
 		*/
 		Fence const & getFence()const noexcept
 		{
-			return m_fence;
+			return m_frames[m_lastSubmittedFrame].fence;
+		}
+		/**
+		*\return
+		*	The fence of given frame in flight.
+		*/
+		Fence & getFence( uint32_t frameIndex )noexcept
+		{
+			return m_frames[frameIndex % getMaxFramesInFlight()].fence;
+		}
+		/**
+		*\return
+		*	The maximum number of frames in flight.
+		*/
+		uint32_t getMaxFramesInFlight()const noexcept
+		{
+			return m_maxFramesInFlight;
+		}
+		/**
+		*\return
+		*	The index of the frame in flight slot that the next record()/run() will use, in [0, getMaxFramesInFlight()[.
+		*	Can be used by the client to select its per-frame resources (host written uniform buffers, for example).
+		*/
+		uint32_t getFrameIndex()const noexcept
+		{
+			return m_frameIndex;
 		}
 		/**
 		*\return
@@ -402,6 +450,32 @@ namespace crg
 		}
 
 	private:
+		struct FrameData
+		{
+			FrameData( GraphContext & context
+				, VkCommandPool commandPool
+				, std::string const & name );
+			FrameData( FrameData && rhs )noexcept;
+			FrameData( FrameData const & ) = delete;
+			FrameData & operator=( FrameData const & ) = delete;
+			FrameData & operator=( FrameData && )noexcept = delete;
+			~FrameData()noexcept;
+
+			GraphContext * context;
+			VkCommandPool commandPool{};
+			VkCommandBuffer commandBuffer{};
+			VkSemaphore semaphore{};
+			Fence fence;
+			// Objects released while this frame was recorded, destroyed once its fence is signaled.
+			DeletionQueue deletions;
+			// true between submission and the moment the CPU knows the fence is signaled.
+			bool pending{};
+		};
+
+	private:
+		void doReleaseFrame( FrameData & frame );
+		void doReleaseFinishedFrames();
+
 		RecordContext & getRecordContext()
 		{
 			if ( !m_recordContext )
@@ -417,14 +491,15 @@ namespace crg
 		ContextResourcesCache m_resources;
 		GraphNodePtrArray m_nodes;
 		RootNode m_rootNode;
+		uint32_t m_maxFramesInFlight;
 		ContextObjectT< VkQueryPool > m_timerQueries;
 		uint32_t m_timerQueryOffset{};
 		ContextObjectT< VkCommandPool > m_commandPool;
 		std::vector< RunnablePassPtr > m_passes;
 		RecordContext::GraphIndexMap m_states;
-		VkCommandBuffer m_commandBuffer{};
-		VkSemaphore m_semaphore{};
-		Fence m_fence;
+		std::vector< FrameData > m_frames;
+		uint32_t m_frameIndex{};
+		uint32_t m_lastSubmittedFrame{};
 		FramePassTimer m_timer;
 		std::unique_ptr< RecordContext > m_recordContext;
 		// Reusable buffers to avoid per-frame allocations

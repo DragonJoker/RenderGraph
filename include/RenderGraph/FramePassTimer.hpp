@@ -7,8 +7,10 @@ See LICENSE file in root folder
 #include "FrameGraphPrerequisites.hpp"
 #include "Signal.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <vector>
 
 namespace crg
 {
@@ -136,12 +138,15 @@ namespace crg
 		*	The timestamp queries pool.
 		*\param[in,out] baseQueryOffset
 		*	The offset of the first query reserved by the timer, incremented by the reserved queries count (8).
+		*\param[in] maxFramesInFlight
+		*	The maximum number of frames in flight for the commands using this timer.
 		*/
 		CRG_API FramePassTimer( GraphContext & context
 			, std::string const & name
 			, TimerScope scope
 			, VkQueryPool timerQueries
-			, uint32_t & baseQueryOffset );
+			, uint32_t & baseQueryOffset
+			, uint32_t maxFramesInFlight = 1u );
 		/**
 		*\brief
 		*	Owns its query pool.
@@ -151,15 +156,34 @@ namespace crg
 		*	The timer name.
 		*\param[in] scope
 		*	The timer scope.
+		*\param[in] maxFramesInFlight
+		*	The maximum number of frames in flight for the commands using this timer.
 		*/
 		CRG_API FramePassTimer( GraphContext & context
 			, std::string const & name
-			, TimerScope scope );
+			, TimerScope scope
+			, uint32_t maxFramesInFlight = 1u );
 		/**
 		*\brief
 		*	Destructor, emits onDestroy, and destroys the query pool if the timer owns it.
 		*/
 		CRG_API ~FramePassTimer()noexcept;
+		/**
+		*\return
+		*	The number of slots in the timer's queries ring, for given frames in flight count.
+		*/
+		static constexpr uint32_t getQueryRingSize( uint32_t maxFramesInFlight )noexcept
+		{
+			return std::max( 4u, maxFramesInFlight + 1u );
+		}
+		/**
+		*\return
+		*	The number of timestamp queries used by a timer, for given frames in flight count.
+		*/
+		static constexpr uint32_t getQueryCount( uint32_t maxFramesInFlight )noexcept
+		{
+			return 2u * getQueryRingSize( maxFramesInFlight );
+		}
 		/**
 		*\brief
 		*	Starts the CPU timer.
@@ -207,6 +231,9 @@ namespace crg
 		*	The GPU time is reset, then computed from the current queries if they have been written and submitted
 		*	(waiting for their results).
 		*	The time spent in this function is added to the CPU time.
+		*	With one frame in flight, the GPU time is the one of the last recorded frame (waits for it to complete).
+		*	With N > 1 frames in flight, the GPU time is the one of the frame recorded N frames ago,
+		*	which is already complete, so this doesn't stall the CPU.
 		*/
 		CRG_API void retrieveGpuTime()noexcept;
 		/**
@@ -261,6 +288,14 @@ namespace crg
 		*/
 		OnFramePassDestroy onDestroy;
 
+	public:
+		struct Query
+		{
+			uint32_t offset{};
+			bool written{};
+			bool started{};
+		};
+
 	private:
 		void stop()noexcept;
 
@@ -274,14 +309,9 @@ namespace crg
 		Nanoseconds m_gpuTime{};
 		VkQueryPool m_timerQueries{};
 		bool m_ownPool{};
-		struct Query
-		{
-			uint32_t offset{};
-			bool written{};
-			bool started{};
-		};
-		std::array< Query, 4u > m_queries;
+		std::vector< Query > m_queries;
 		uint32_t m_queryIndex{ 0 };
+		uint32_t m_readLag{ 0 };
 	};
 }
 

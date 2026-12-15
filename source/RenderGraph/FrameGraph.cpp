@@ -348,6 +348,12 @@ namespace crg
 
 	RunnableGraphPtr FrameGraph::compile( GraphContext & context )
 	{
+		return compile( context, context.maxFramesInFlight );
+	}
+
+	RunnableGraphPtr FrameGraph::compile( GraphContext & context
+		, uint32_t maxFramesInFlight )
+	{
 		FramePassArray passes;
 		m_defaultGroup->listPasses( passes );
 
@@ -364,7 +370,8 @@ namespace crg
 		return std::make_unique< RunnableGraph >( *this
 			, std::move( nodes )
 			, std::move( root )
-			, context );
+			, context
+			, maxFramesInFlight );
 	}
 
 	LayoutState FrameGraph::getFinalLayoutState( ImageId image

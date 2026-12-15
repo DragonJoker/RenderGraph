@@ -17,6 +17,7 @@ It allows the user to register its render passes, along with their attachments (
 - The runnable graph is generated, and image layout transitions are handled.  
 - The runnable graph commands can be recorded and submitted to a queue.  
 - Handling of "variants" (optional passes, or paths of a single pass that are triggered by specific conditions).  
+- Multiple frames in flight (see [Usage](doc/Usage.md#frames-in-flight)).  
 
 ## Building
 
