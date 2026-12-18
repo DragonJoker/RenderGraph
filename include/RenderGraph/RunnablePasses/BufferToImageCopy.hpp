@@ -7,10 +7,40 @@ See LICENSE file in root folder.
 
 namespace crg
 {
+	/**
+	*\brief
+	*	Runnable pass recording buffer to image copies (vkCmdCopyBufferToImage).
+	*\remarks
+	*	Each input buffer view of the frame pass is copied to the output image view at the same position,
+	*	so the pass must have as many inputs as outputs.
+	*	The destination image is expected in transfer destination layout.
+	*	Only the first page of multi-page source buffers is used.
+	*	Configured through the constructor parameters.
+	*/
 	class BufferToImageCopy
 		: public RunnablePass
 	{
 	public:
+		/**
+		*\brief
+		*	Constructor.
+		*\param[in] pass
+		*	The parent frame pass.
+		*\param[in] context
+		*	The GPU context.
+		*\param[in] graph
+		*	The runnable graph.
+		*\param[in] copyOffset
+		*	The offset of the copied region in the destination image.
+		*\param[in] copySize
+		*	The extent of the copied region in the destination image.
+		*\param[in] ruConfig
+		*	The runnable pass configuration.
+		*\param[in] passIndex
+		*	The callback retrieving the current pass index.
+		*\param[in] isEnabled
+		*	The callback telling if the pass is enabled.
+		*/
 		CRG_API BufferToImageCopy( FramePass const & pass
 			, GraphContext & context
 			, RunnableGraph & graph

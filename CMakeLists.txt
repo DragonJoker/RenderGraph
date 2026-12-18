@@ -38,6 +38,7 @@ project( ${MAIN_PROJECT_NAME} )
 include( Setup )
 include( Project )
 include( CompilerVersion )
+include( Doxygen )
 include( UnitTest )
 include( CompilationFlags )
 include( AStyleUtils )
@@ -73,6 +74,12 @@ if ( MSVC OR NOT "${CMAKE_BUILD_TYPE}" STREQUAL "" )
 	)
 	# RenderGraph library
 	project( RenderGraph )
+
+	set( ${PROJECT_NAME}_VERSION_MAJOR ${VERSION_MAJOR} )
+	set( ${PROJECT_NAME}_VERSION_MINOR ${VERSION_MINOR} )
+	set( ${PROJECT_NAME}_VERSION_BUILD ${VERSION_BUILD} )
+	set( ${PROJECT_NAME}_BRIEF "Frame graph management library." )
+
 	set( ${PROJECT_NAME}_HDR_FILES
 		${CRG_SOURCE_DIR}/include/${PROJECT_NAME}/Attachment.hpp
 		${CRG_SOURCE_DIR}/include/${PROJECT_NAME}/AttachmentTransition.hpp
@@ -271,6 +278,8 @@ if ( MSVC OR NOT "${CMAKE_BUILD_TYPE}" STREQUAL "" )
 		COMPONENT ${PROJECT_NAME}
 		CONFIGURATIONS Release
 	)
+	target_add_coverage_flags( ${PROJECT_NAME} )
+	target_add_doc( ${PROJECT_NAME} "" "*.hpp *.inl" )
 	target_install_headers( ${PROJECT_NAME}
 		${CRG_SOURCE_DIR}/include/${PROJECT_NAME}
 	)

@@ -7,6 +7,7 @@
 /doc/RenderGraphCoverage.xml
 /doc/x86
 /doc/x64
+/doc/RenderGraph/v*/
 /.gitattributes
 *.csproj
 *.user

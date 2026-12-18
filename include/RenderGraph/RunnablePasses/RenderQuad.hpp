@@ -9,6 +9,15 @@ See LICENSE file in root folder.
 
 namespace crg
 {
+	/**
+	*\brief
+	*	Runnable pass drawing a screen quad within a render pass.
+	*\remarks
+	*	The render pass is created from the frame pass target attachments (see RenderPassHolder),
+	*	the pipelines and draw commands are handled by a RenderQuadHolder.
+	*	Configured through rq::Config, usually built with RenderQuadBuilder.
+	*	The pass is always resettable.
+	*/
 	class RenderQuad
 		: public RunnablePass
 	{
@@ -17,19 +26,61 @@ namespace crg
 		friend class RenderQuadBuilderT;
 
 	public:
+		/**
+		*\brief
+		*	Constructor.
+		*\param[in] pass
+		*	The parent frame pass.
+		*\param[in] context
+		*	The GPU context.
+		*\param[in] graph
+		*	The runnable graph.
+		*\param[in] ruConfig
+		*	The runnable pass configuration (its resettable flag is ignored, the pass is always resettable).
+		*\param[in] rqConfig
+		*	The quad rendering configuration.
+		*/
 		CRG_API RenderQuad( FramePass const & pass
 			, GraphContext & context
 			, RunnableGraph & graph
 			, ru::Config const & ruConfig
 			, rq::Config rqConfig );
 
+		/**
+		*\brief
+		*	Replaces the additional descriptor set layouts and push constants ranges, and resets the pipelines.
+		*\remarks
+		*	The command buffer for given pass index is reset and, if it existed, the current pass is re-recorded.
+		*\param[in] layouts
+		*	The new additional descriptor set layouts.
+		*\param[in] ranges
+		*	The new push constants ranges.
+		*\param[in] config
+		*	The new program (if empty, the current ones are kept).
+		*\param[in] index
+		*	The pass index.
+		*/
 		CRG_API void resetPipelineLayout( std::vector< VkDescriptorSetLayout > const & layouts
 			, std::vector< VkPushConstantRange > const & ranges
 			, VkPipelineShaderStageCreateInfoArray const & config
 			, uint32_t index );
+		/**
+		*\brief
+		*	Resets the pipeline for given pass index, with a new program.
+		*\remarks
+		*	The command buffer for given pass index is reset, and the current pass is re-recorded.
+		*\param[in] config
+		*	The new program (if empty, the current one is kept).
+		*\param[in] index
+		*	The pass index.
+		*/
 		CRG_API void resetPipeline( VkPipelineShaderStageCreateInfoArray config
 			, uint32_t index );
 
+		/**
+		*\return
+		*	The pipeline layout.
+		*/
 		VkPipelineLayout getPipelineLayout()const
 		{
 			return m_renderQuad.getPipelineLayout();
@@ -47,6 +98,14 @@ namespace crg
 		RenderPassHolder m_renderPass;
 	};
 
+	/**
+	*\brief
+	*	Base class for RenderQuad builders.
+	*\tparam ConfigT
+	*	The configuration type, must be rq::Config or derive from it.
+	*\tparam BuilderT
+	*	The derived builder type (CRTP).
+	*/
 	template< typename ConfigT, typename BuilderT >
 	class RenderQuadBuilderT
 		: public PipelinePassBuilderT< BuilderT >
@@ -58,7 +117,9 @@ namespace crg
 	public:
 		/**
 		*\param[in] config
-		*	The texture coordinates configuration.
+		*	The texture coordinates configuration. If not set, the quad vertices have no texture coordinates.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & texcoordConfig( Texcoord config )
 		{
@@ -67,7 +128,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The render area size.
+		*	The render size, used for the viewport and scissor, and as minimal render area size.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & renderSize( Extent2D config )
 		{
@@ -76,7 +139,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The render position.
+		*	The render position, used as viewport and scissor offset.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & renderPosition( Offset2D config )
 		{
@@ -86,6 +151,8 @@ namespace crg
 		/**
 		*\param[in] config
 		*	The depth stencil state.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & depthStencilState( VkPipelineDepthStencilStateCreateInfo config )
 		{
@@ -94,7 +161,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The pass index.
+		*	A pointer to the variable holding the current pass index (0 is used if null).
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & passIndex( uint32_t const * config )
 		{
@@ -103,7 +172,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The enabled control variable.
+		*	A pointer to the variable telling if the pass is enabled (always enabled if null).
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & enabled( bool const * config )
 		{
@@ -112,7 +183,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The callback checking the enable status of the pass.
+		*	The callback checking the enable status of the pass, takes precedence over enabled().
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & isEnabled( IsEnabledCallback config )
 		{
@@ -121,7 +194,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The callback to recording the pass.
+		*	The callback recording user commands, called after the pipeline and descriptor set are bound, before the draw call.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & recordInto( RecordCallback config )
 		{
@@ -130,7 +205,9 @@ namespace crg
 		}
 		/**
 		*\param[in] config
-		*	The instances count.
+		*	The instances count, used by non indirect draws.
+		*\return
+		*	A reference to this builder.
 		*/
 		auto & instances( uint32_t config )
 		{
@@ -140,10 +217,16 @@ namespace crg
 		/**
 		*\brief
 		*	Creates the RenderQuad.
-		*\param[in] device
-		*	The RenderDevice.
 		*\param[in] pass
-		*	The render pass.
+		*	The parent frame pass.
+		*\param[in] context
+		*	The GPU context.
+		*\param[in] graph
+		*	The runnable graph.
+		*\param[in] ruConfig
+		*	The runnable pass configuration.
+		*\return
+		*	The created RenderQuad.
 		*/
 		std::unique_ptr< RenderQuad > build( FramePass const & pass
 			, GraphContext & context
@@ -162,6 +245,10 @@ namespace crg
 		ConfigT m_config;
 	};
 
+	/**
+	*\brief
+	*	Builder for RenderQuad.
+	*/
 	class RenderQuadBuilder
 		: public RenderQuadBuilderT< rq::Config, RenderQuadBuilder >
 	{

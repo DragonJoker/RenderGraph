@@ -1,6 +1,25 @@
 /*
 See LICENSE file in root folder
 */
+/**
+*\file
+*\brief
+*	X-macro list of the pixel formats supported by the library.
+*\remarks
+*	The values match the core VkFormat values (from VK_FORMAT_UNDEFINED to VK_FORMAT_ASTC_12x12_SRGB_BLOCK).
+*	Define the following macros before including this file, the undefined ones expand to nothing:
+*	<ul>
+*	<li>RGPF_ENUM_BEGIN( name ): emitted once, before the list (\p name is PixelFormat).</li>
+*	<li>RGPF_ENUM_END( name ): emitted once, after the list.</li>
+*	<li>RGPF_ENUM_VALUE( name, value, components, alpha, colour, depth, stencil, compressed ): emitted for each format.
+*	\p name is the format name, without prefix, \p value its VkFormat value, \p components its components count,
+*	and \p alpha, \p colour, \p depth, \p stencil and \p compressed are booleans describing the format.</li>
+*	<li>RGPF_ENUM_NON_VALUE( name, value ): emitted for values that are not actual formats (COUNT).</li>
+*	</ul>
+*	The entries use the RGPF_ENUM_VALUE_COLOR, RGPF_ENUM_VALUE_DEPTH, RGPF_ENUM_VALUE_STENCIL, RGPF_ENUM_VALUE_DEPTH_STENCIL
+*	and RGPF_ENUM_VALUE_COMPRESSED helpers, which are defined in terms of RGPF_ENUM_VALUE if not already defined.
+*	All these macros are undefined at the end of this file.
+*/
 #ifndef RGPF_ENUM_NON_VALUE
 #	define RGPF_ENUM_NON_VALUE( x, y )
 #endif

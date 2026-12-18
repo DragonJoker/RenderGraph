@@ -14,11 +14,41 @@ namespace crg
 	*/
 	struct ImageViewData
 	{
+		/**
+		*\brief
+		*	The view name.
+		*/
 		std::string name;
+		/**
+		*\brief
+		*	The viewed image.
+		*/
 		ImageId image;
+		/**
+		*\brief
+		*	The view creation informations.
+		*/
 		ImageViewCreateInfo info;
+		/**
+		*\brief
+		*	The views this view was merged from (see FrameGraph::mergeViews), empty for a regular view.
+		*/
 		ImageViewIdArray source{};
 
+		/**
+		*\param[in] name
+		*	The view name.
+		*\param[in] image
+		*	The viewed image.
+		*\param[in] flags
+		*	The view creation flags.
+		*\param[in] viewType
+		*	The view type.
+		*\param[in] format
+		*	The view pixel format.
+		*\param[in] subresourceRange
+		*	The viewed subresource range (aspects, mip levels and array layers).
+		*/
 		explicit ImageViewData( std::string name = {}
 			, ImageId image = ImageId{}
 			, ImageViewCreateFlags flags = {}
