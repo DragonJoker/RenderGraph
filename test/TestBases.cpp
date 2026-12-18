@@ -95,8 +95,8 @@ TEST( Bases, BaseFuncs )
 	crg::VertexBuffer vb3{ vb1 };
 	crg::VertexBuffer vb4{ std::move( vb1 ) };
 
-	crg::GetPrimitiveCountCallback cb0;
-	crg::GetPrimitiveCountCallback cb1;
+	crg::GetIndexCountCallback cb0;
+	crg::GetIndexCountCallback cb1;
 	cb1 = cb0;
 
 	testEnd()

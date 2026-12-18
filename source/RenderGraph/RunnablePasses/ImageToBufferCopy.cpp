@@ -34,7 +34,7 @@ namespace crg
 	{
 		if ( getPass().getInputs().size() != getPass().getOutputs().size() )
 		{
-			Logger::logError( "BufferCopy - Inputs and outputs sizes are different." );
+			Logger::logError( "ImageToBufferCopy - Inputs and outputs sizes are different." );
 		}
 	}
 

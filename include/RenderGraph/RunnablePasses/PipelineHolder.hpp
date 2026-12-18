@@ -151,7 +151,7 @@ namespace crg
 		auto & layout( VkDescriptorSetLayout const & config )
 		{
 			m_baseConfig.layout( config );
-			return *this;
+			return static_cast< BuilderT & >( *this );
 		}
 		/**
 		*\param[in] config
@@ -160,7 +160,7 @@ namespace crg
 		auto & layouts( std::vector< VkDescriptorSetLayout > const & config )
 		{
 			m_baseConfig.layouts( config );
-			return *this;
+			return static_cast< BuilderT & >( *this );
 		}
 
 		pp::Config const & getBaseConfig()const noexcept
