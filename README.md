@@ -23,3 +23,9 @@ It allows the user to register its render passes, along with their attachments (
 RenderGraph uses CMake.
 
 The only dependency is Vulkan-Headers, and the CMake variable holding its folder is VULKAN_HEADERS_INCLUDE_DIRS, which you need to set on command line, or by editing the CMakeCache.txt.  
+
+## Documentation
+
+The API reference is generated with [Doxygen](https://www.doxygen.nl).
+Configure CMake with `-DPROJECTS_GENERATE_DOC=ON`, then build the `RenderGraph_Doc` target.
+The HTML output goes to `<PROJECTS_OUTPUT_DIR>/doc/RenderGraph/v<version>`.

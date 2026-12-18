@@ -6,6 +6,20 @@ See LICENSE file in root folder.
 
 namespace crg
 {
+	/**
+	*\brief
+	*	Combines a hash value with the hash of another value.
+	*\remarks
+	*	The hash of \p rhs is computed using \p std::hash< T >.
+	*\tparam T
+	*	The type of the value to hash, must have a \p std::hash specialisation.
+	*\param[in] hash
+	*	The hash value to combine with.
+	*\param[in] rhs
+	*	The value whose hash is combined.
+	*\return
+	*	The combined hash value.
+	*/
 	template< typename T >
 	inline size_t hashCombine( size_t hash
 		, T const & rhs )

@@ -8,8 +8,26 @@ See LICENSE file in root folder.
 
 namespace crg
 {
+	/**
+	*\brief
+	*	Wrapper around VkWriteDescriptorSet, owning the descriptor infos it points to.
+	*\remarks
+	*	When built from the owning constructors, the destination set and the infos pointers are filled by update().
+	*/
 	struct WriteDescriptorSet
 	{
+		/**
+		*\brief
+		*	Creates a write, with empty infos, to be filled afterwards.
+		*\param[in] dstBinding
+		*	The destination binding index.
+		*\param[in] dstArrayElement
+		*	The first array element to update.
+		*\param[in] descriptorCount
+		*	The number of descriptors to update.
+		*\param[in] descriptorType
+		*	The descriptors type.
+		*/
 		WriteDescriptorSet( uint32_t dstBinding
 			, uint32_t dstArrayElement
 			, uint32_t descriptorCount
@@ -18,7 +36,18 @@ namespace crg
 			, needsUpdate{ true }
 		{
 		}
-
+		/**
+		*\brief
+		*	Creates a write for a single image descriptor.
+		*\param[in] dstBinding
+		*	The destination binding index.
+		*\param[in] dstArrayElement
+		*	The first array element to update.
+		*\param[in] descriptorType
+		*	The descriptors type.
+		*\param[in] imageInfos
+		*	The image descriptor info.
+		*/
 		WriteDescriptorSet( uint32_t dstBinding
 			, uint32_t dstArrayElement
 			, VkDescriptorType descriptorType
@@ -28,7 +57,18 @@ namespace crg
 			, needsUpdate{ true }
 		{
 		}
-
+		/**
+		*\brief
+		*	Creates a write for an array of image descriptors.
+		*\param[in] dstBinding
+		*	The destination binding index.
+		*\param[in] dstArrayElement
+		*	The first array element to update.
+		*\param[in] descriptorType
+		*	The descriptors type.
+		*\param[in] imageInfos
+		*	The image descriptors infos.
+		*/
 		WriteDescriptorSet( uint32_t dstBinding
 			, uint32_t dstArrayElement
 			, VkDescriptorType descriptorType
@@ -38,7 +78,28 @@ namespace crg
 			, needsUpdate{ true }
 		{
 		}
-
+		/**
+		*\brief
+		*	Creates a write pointing to externally owned infos.
+		*\remarks
+		*	The infos are not copied, and update() won't modify the write.
+		*\param[in] set
+		*	The destination descriptor set.
+		*\param[in] dstBinding
+		*	The destination binding index.
+		*\param[in] dstArrayElement
+		*	The first array element to update.
+		*\param[in] descriptorCount
+		*	The number of descriptors to update.
+		*\param[in] descriptorType
+		*	The descriptors type.
+		*\param[in] imageInfo
+		*	The image descriptors infos, if any.
+		*\param[in] bufferInfo
+		*	The buffer descriptors infos, if any.
+		*\param[in] texelBufferView
+		*	The texel buffer views, if any.
+		*/
 		WriteDescriptorSet( VkDescriptorSet set
 			, uint32_t dstBinding
 			, uint32_t dstArrayElement
@@ -51,7 +112,14 @@ namespace crg
 			, needsUpdate{ false }
 		{
 		}
-
+		/**
+		*\brief
+		*	Updates the destination set, and the infos pointers, of the wrapped VkWriteDescriptorSet.
+		*\remarks
+		*	Does nothing if the write was created with externally owned infos.
+		*\param[in] descriptorSet
+		*	The destination descriptor set.
+		*/
 		void update( VkDescriptorSet descriptorSet )const noexcept
 		{
 			if ( needsUpdate )
@@ -62,25 +130,50 @@ namespace crg
 				vk.pTexelBufferView = texelBufferView.data();
 			}
 		}
-
+		/**
+		*\return
+		*	The wrapped VkWriteDescriptorSet.
+		*/
 		explicit operator VkWriteDescriptorSet const & ()const noexcept
 		{
 			return vk;
 		}
-
+		/**
+		*\return
+		*	A pointer to the wrapped VkWriteDescriptorSet.
+		*/
 		VkWriteDescriptorSet const * operator->()const noexcept
 		{
 			return &vk;
 		}
-
+		/**
+		*\return
+		*	A pointer to the wrapped VkWriteDescriptorSet.
+		*/
 		VkWriteDescriptorSet * operator->()noexcept
 		{
 			return &vk;
 		}
 
+		/**
+		*\brief
+		*	The image descriptors infos.
+		*/
 		VkDescriptorImageInfoArray imageInfo;
+		/**
+		*\brief
+		*	The buffer descriptors infos.
+		*/
 		VkDescriptorBufferInfoArray bufferInfo;
+		/**
+		*\brief
+		*	The buffer ranges of the texel buffer views (not referenced by the VkWriteDescriptorSet).
+		*/
 		VkDescriptorBufferInfoArray bufferViewInfo;
+		/**
+		*\brief
+		*	The texel buffer views.
+		*/
 		VkBufferViewArray texelBufferView;
 
 	private:

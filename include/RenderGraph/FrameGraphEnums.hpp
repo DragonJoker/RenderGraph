@@ -6,6 +6,15 @@ See LICENSE file in root folder.
 
 #include "FrameGraphBase.hpp"
 
+/**
+*\brief
+*	Defines the bitwise operators for a scoped enumeration used as flags.
+*\remarks
+*	Defines the |, &, ^, |=, &= and ^= operators, and the checkFlag( lhs, rhs ) function,
+*	which returns \p true if all the bits of \p rhs are set in \p lhs.
+*\param[in] FlagBits
+*	The enumeration type.
+*/
 #define CRG_MakeFlags( FlagBits )\
 	constexpr FlagBits operator|( FlagBits lhs, FlagBits rhs ) { return FlagBits( std::underlying_type_t< FlagBits >( lhs ) | std::underlying_type_t< FlagBits >( rhs ) ); }\
 	constexpr FlagBits operator&( FlagBits lhs, FlagBits rhs ) { return FlagBits( std::underlying_type_t< FlagBits >( lhs ) & std::underlying_type_t< FlagBits >( rhs ) ); }\
@@ -17,6 +26,13 @@ See LICENSE file in root folder.
 
 namespace crg
 {
+	/**
+	*\brief
+	*	Pixel formats.
+	*\remarks
+	*	Mirrors VkFormat (same values), the enumerators are generated from PixelFormat.inl.
+	*	eCOUNT is not a format, it is the number of formats.
+	*/
 	enum class PixelFormat : int32_t
 	{
 #define RGPF_ENUM_VALUE( name, value, components, alpha, colour, depth, stencil, compressed ) e##name = value,
@@ -24,6 +40,12 @@ namespace crg
 #include "PixelFormat.inl"
 	};
 
+	/**
+	*\brief
+	*	Image dimensions.
+	*\remarks
+	*	Mirrors VkImageType.
+	*/
 	enum class ImageType : int32_t
 	{
 		e1D = 0,
@@ -31,6 +53,12 @@ namespace crg
 		e3D = 2,
 	};
 
+	/**
+	*\brief
+	*	Samples count per pixel.
+	*\remarks
+	*	Mirrors VkSampleCountFlagBits.
+	*/
 	enum class SampleCount : int32_t
 	{
 		e1 = 0x00000001,
@@ -42,6 +70,12 @@ namespace crg
 		e64 = 0x00000040,
 	};
 
+	/**
+	*\brief
+	*	Image tiling arrangement.
+	*\remarks
+	*	Mirrors VkImageTiling.
+	*/
 	enum class ImageTiling : int32_t
 	{
 		eOptimal = 0,
@@ -49,6 +83,12 @@ namespace crg
 		eDRMFormatModifier = 1000158000,
 	};
 
+	/**
+	*\brief
+	*	Image view types.
+	*\remarks
+	*	Mirrors VkImageViewType.
+	*/
 	enum class ImageViewType : int32_t
 	{
 		e1D = 0,
@@ -60,6 +100,12 @@ namespace crg
 		eCubeArray = 6,
 	};
 
+	/**
+	*\brief
+	*	Image layouts.
+	*\remarks
+	*	Mirrors VkImageLayout (the _OPTIMAL and _KHR suffixes are dropped).
+	*/
 	enum class ImageLayout : int32_t
 	{
 		eUndefined = 0,
@@ -94,18 +140,36 @@ namespace crg
 		eVideoEncodeQuantizationMap = 1000553000,
 	};
 
+	/**
+	*\brief
+	*	Texel filtering modes.
+	*\remarks
+	*	Mirrors VkFilter (nearest and linear only).
+	*/
 	enum class FilterMode : int32_t
 	{
 		eNearest,
 		eLinear,
 	};
 
+	/**
+	*\brief
+	*	Mipmap selection modes.
+	*\remarks
+	*	Mirrors VkSamplerMipmapMode.
+	*/
 	enum class MipmapMode : int32_t
 	{
 		eNearest,
 		eLinear,
 	};
 
+	/**
+	*\brief
+	*	Texture coordinates addressing modes.
+	*\remarks
+	*	Mirrors VkSamplerAddressMode.
+	*/
 	enum class WrapMode : int32_t
 	{
 		eRepeat,
@@ -115,6 +179,12 @@ namespace crg
 		eMirrorClampToEdge,
 	};
 
+	/**
+	*\brief
+	*	Attachment load operations.
+	*\remarks
+	*	Mirrors VkAttachmentLoadOp.
+	*/
 	enum class AttachmentLoadOp : int32_t
 	{
 		eLoad = 0,
@@ -123,6 +193,12 @@ namespace crg
 		eNone = 1000400000,
 	};
 
+	/**
+	*\brief
+	*	Attachment store operations.
+	*\remarks
+	*	Mirrors VkAttachmentStoreOp.
+	*/
 	enum class AttachmentStoreOp : int32_t
 	{
 		eStore = 0,
@@ -130,6 +206,12 @@ namespace crg
 		eNone = 1000301000,
 	};
 
+	/**
+	*\brief
+	*	Blend factors.
+	*\remarks
+	*	Mirrors VkBlendFactor.
+	*/
 	enum class BlendFactor : int32_t
 	{
 		eZero = 0,
@@ -153,6 +235,12 @@ namespace crg
 		eOneMinusSrc1Alpha = 18,
 	};
 
+	/**
+	*\brief
+	*	Blend operations.
+	*\remarks
+	*	Mirrors VkBlendOp, including the VK_EXT_blend_operation_advanced values.
+	*/
 	enum class BlendOp : int32_t
 	{
 		eAdd = 0,
@@ -208,6 +296,12 @@ namespace crg
 		eBlue = 1000148045,
 	};
 
+	/**
+	*\brief
+	*	Buffer creation flags.
+	*\remarks
+	*	Mirrors VkBufferCreateFlagBits.
+	*/
 	enum class BufferCreateFlags : int32_t
 	{
 		eNone = 0x00000000,
@@ -221,6 +315,12 @@ namespace crg
 	};
 	CRG_MakeFlags( BufferCreateFlags )
 
+	/**
+	*\brief
+	*	Buffer usage flags.
+	*\remarks
+	*	Mirrors VkBufferUsageFlagBits.
+	*/
 	enum class BufferUsageFlags : int32_t
 	{
 		eNone = 0x00000000,
@@ -253,6 +353,12 @@ namespace crg
 	};
 	CRG_MakeFlags( BufferUsageFlags )
 
+	/**
+	*\brief
+	*	Memory property flags.
+	*\remarks
+	*	Mirrors VkMemoryPropertyFlagBits.
+	*/
 	enum class MemoryPropertyFlags : int32_t
 	{
 		eNone = 0x0000000,
@@ -268,6 +374,12 @@ namespace crg
 	};
 	CRG_MakeFlags( MemoryPropertyFlags )
 
+	/**
+	*\brief
+	*	Image creation flags.
+	*\remarks
+	*	Mirrors VkImageCreateFlagBits.
+	*/
 	enum class ImageCreateFlags : int32_t
 	{
 		eNone = 0,
@@ -294,6 +406,12 @@ namespace crg
 	};
 	CRG_MakeFlags( ImageCreateFlags )
 
+	/**
+	*\brief
+	*	Image usage flags.
+	*\remarks
+	*	Mirrors VkImageUsageFlagBits.
+	*/
 	enum class ImageUsageFlags : int32_t
 	{
 		eNone = 0,
@@ -324,6 +442,12 @@ namespace crg
 	};
 	CRG_MakeFlags( ImageUsageFlags )
 
+	/**
+	*\brief
+	*	Image view creation flags.
+	*\remarks
+	*	Mirrors VkImageViewCreateFlagBits.
+	*/
 	enum class ImageViewCreateFlags : int32_t
 	{
 		eNone = 0,
@@ -333,12 +457,22 @@ namespace crg
 	};
 	CRG_MakeFlags( ImageViewCreateFlags )
 
+	/**
+	*\brief
+	*	Image aspect flags.
+	*\remarks
+	*	Mirrors VkImageAspectFlagBits.
+	*/
 	enum class ImageAspectFlags : int32_t
 	{
 		eNone = 0,
 		eColor = 0x00000001,
 		eDepth = 0x00000002,
 		eStencil = 0x00000004,
+		/**
+		*\brief
+		*	Both depth and stencil aspects (not a Vulkan value).
+		*/
 		eDepthStencil = eDepth | eStencil,
 		eMetadata = 0x00000008,
 		ePlane0 = 0x00000010,
@@ -351,6 +485,12 @@ namespace crg
 	};
 	CRG_MakeFlags( ImageAspectFlags )
 
+	/**
+	*\brief
+	*	Pipeline stage flags.
+	*\remarks
+	*	Mirrors VkPipelineStageFlagBits.
+	*/
 	enum class PipelineStageFlags : int32_t
 	{
 		eNone = 0,
@@ -383,6 +523,12 @@ namespace crg
 	};
 	CRG_MakeFlags( PipelineStageFlags )
 
+	/**
+	*\brief
+	*	Memory access flags.
+	*\remarks
+	*	Mirrors VkAccessFlagBits.
+	*/
 	enum class AccessFlags : int32_t
 	{
 		eNone = 0,
@@ -417,6 +563,12 @@ namespace crg
 	};
 	CRG_MakeFlags( AccessFlags )
 
+	/**
+	*\brief
+	*	Colour components flags.
+	*\remarks
+	*	Mirrors VkColorComponentFlagBits.
+	*/
 	enum class ColorComponentFlags : int32_t
 	{
 		eNone = 0,

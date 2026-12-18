@@ -18,6 +18,10 @@ namespace crg
 	/**
 	*\brief
 	*	A connection to a signal.
+	*\remarks
+	*	The connected function is disconnected from the signal when the connection is destroyed.
+	*\tparam SignalT
+	*	The signal type.
 	*/
 	template< typename SignalT >
 	class SignalConnection
@@ -39,30 +43,56 @@ namespace crg
 		*	Construction/Destruction.
 		*/
 		/**\{*/
+		/**
+		*\brief
+		*	Default constructor, creates an invalid connection.
+		*/
 		SignalConnection()
 			: SignalConnection{ 0u, nullptr }
 		{
 		}
-
+		/**
+		*\brief
+		*	Move constructor.
+		*\param[in,out] rhs
+		*	The moved connection, invalid after the move.
+		*/
 		SignalConnection( SignalConnection< SignalT > && rhs )noexcept
 			: SignalConnection{ 0u, nullptr }
 		{
 			swap( *this, rhs );
 		}
-
+		/**
+		*\brief
+		*	Constructor, registers the connection in the signal.
+		*\param[in] connection
+		*	The connected function index, in the signal.
+		*\param[in] signal
+		*	The signal.
+		*/
 		SignalConnection( uint32_t connection, SignalT & signal )
 			: SignalConnection{ connection, &signal }
 		{
 			signal.addConnection( *this );
 		}
-
+		/**
+		*\brief
+		*	Move assignment operator, disconnects the current connection.
+		*\param[in,out] rhs
+		*	The moved connection, invalid after the move.
+		*\return
+		*	This connection.
+		*/
 		SignalConnection & operator=( SignalConnection< SignalT > && rhs )noexcept
 		{
 			SignalConnection tmp{ std::move( rhs ) };
 			swap( *this, tmp );
 			return *this;
 		}
-
+		/**
+		*\brief
+		*	Destructor, disconnects from the signal.
+		*/
 		~SignalConnection()noexcept
 		{
 			disconnect();
@@ -82,7 +112,10 @@ namespace crg
 				m_connection = 0u;
 			}
 		}
-
+		/**
+		*\return
+		*	\p true if the connection is connected to a signal.
+		*/
 		bool isValid()const noexcept
 		{
 			return m_signal && m_connection;
@@ -112,6 +145,11 @@ namespace crg
 	/**
 	*\brief
 	*	Signal implementation.
+	*\remarks
+	*	Functions connected to the signal are called when the signal is emitted.
+	*	They stay connected as long as the returned SignalConnection lives.
+	*\tparam Function
+	*	The connected functions type.
 	*/
 	template< typename Function >
 	class Signal
@@ -128,6 +166,10 @@ namespace crg
 		Signal & operator=( Signal && )noexcept = delete;
 
 	public:
+		/**
+		*\brief
+		*	Default constructor.
+		*/
 		Signal()noexcept = default;
 		/**
 		*\brief
@@ -183,6 +225,8 @@ namespace crg
 		/**
 		*\brief
 		*	Emits the signal, calling all connected functions.
+		*\tparam Params
+		*	The functions parameters types.
 		*\param[in] params
 		*	The functions parameters.
 		*/
