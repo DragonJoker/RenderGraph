@@ -22,7 +22,7 @@ namespace crg
 			, config.m_isEnabled ? *config.m_isEnabled : defaultV< IsEnabledCallback >
 			, config.m_recordInto ? *config.m_recordInto : defaultV< RecordCallback >
 			, config.m_end ? *config.m_end : defaultV< RecordCallback >
-			, config.m_getPrimitiveCount ? *config.m_getPrimitiveCount : defaultV< GetPrimitiveCountCallback >
+			, config.m_getIndexCount ? *config.m_getIndexCount : defaultV< GetIndexCountCallback >
 			, config.m_getVertexCount ? *config.m_getVertexCount : defaultV< GetVertexCountCallback >
 			, config.m_getIndexType ? *config.m_getIndexType : defaultV< GetIndexTypeCallback >
 			, config.m_getCullMode ? *config.m_getCullMode : defaultV< GetCullModeCallback >
@@ -176,7 +176,7 @@ namespace crg
 
 			auto indexBuffer = m_graph.createBuffer( m_config.indexBuffer.buffer.data->buffer ).getBuffer();
 			context->vkCmdBindIndexBuffer( commandBuffer, indexBuffer, getSubresourceRange( m_config.indexBuffer.buffer ).offset, m_config.getIndexType() );
-			context->vkCmdDrawIndexed( commandBuffer, m_config.getPrimitiveCount(), 1u, 0u, 0u, 0u );
+			context->vkCmdDrawIndexed( commandBuffer, m_config.getIndexCount(), 1u, 0u, 0u, 0u );
 		}
 		else
 		{

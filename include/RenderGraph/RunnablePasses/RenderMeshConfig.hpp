@@ -9,7 +9,7 @@ See LICENSE file in root folder.
 
 namespace crg
 {
-	struct PrimitiveCountT
+	struct IndexCountT
 	{
 	};
 	struct VertexCountT
@@ -22,7 +22,7 @@ namespace crg
 	{
 	};
 
-	using GetPrimitiveCountCallback = GetValueCallbackT< PrimitiveCountT, uint32_t >;
+	using GetIndexCountCallback = GetValueCallbackT< IndexCountT, uint32_t >;
 	using GetVertexCountCallback = GetValueCallbackT< VertexCountT, uint32_t >;
 	using GetIndexTypeCallback = GetValueCallbackT< IndexTypeT, VkIndexType >;
 	using GetCullModeCallback = GetValueCallbackT< CullModeT, VkCullModeFlags >;
@@ -178,11 +178,11 @@ namespace crg
 			}
 			/**
 			*\param[in] config
-			*	The primitive count retrieval callback.
+			*	The index count retrieval callback.
 			*/
-			auto & getPrimitiveCount( GetPrimitiveCountCallback const & config )
+			auto & getIndexCount( GetIndexCountCallback const & config )
 			{
-				m_getPrimitiveCount = config;
+				m_getIndexCount = config;
 				return *this;
 			}
 			/**
@@ -220,7 +220,7 @@ namespace crg
 			WrapperT< IsEnabledCallback > m_isEnabled{};
 			WrapperT< RecordCallback > m_recordInto{};
 			WrapperT< RecordCallback > m_end{};
-			WrapperT< GetPrimitiveCountCallback > m_getPrimitiveCount{};
+			WrapperT< GetIndexCountCallback > m_getIndexCount{};
 			WrapperT< GetVertexCountCallback > m_getVertexCount{};
 			WrapperT< GetIndexTypeCallback > m_getIndexType{};
 			WrapperT< GetCullModeCallback > m_getCullMode{};
@@ -239,7 +239,7 @@ namespace crg
 			RawTypeT< IsEnabledCallback > isEnabled{};
 			RawTypeT< RecordCallback > recordInto{};
 			RawTypeT< RecordCallback > end{};
-			RawTypeT< GetPrimitiveCountCallback > getPrimitiveCount{};
+			RawTypeT< GetIndexCountCallback > getIndexCount{};
 			RawTypeT< GetVertexCountCallback > getVertexCount{};
 			RawTypeT< GetIndexTypeCallback > getIndexType{};
 			RawTypeT< GetCullModeCallback > getCullMode{};
@@ -253,11 +253,11 @@ namespace crg
 	}
 
 	template<>
-	struct DefaultValueGetterT< GetPrimitiveCountCallback >
+	struct DefaultValueGetterT< GetIndexCountCallback >
 	{
-		static GetPrimitiveCountCallback get()
+		static GetIndexCountCallback get()
 		{
-			GetPrimitiveCountCallback const result{ [](){ return 1u; } };
+			GetIndexCountCallback const result{ [](){ return 1u; } };
 			return result;
 		}
 	};
