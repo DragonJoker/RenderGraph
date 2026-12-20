@@ -255,17 +255,99 @@ namespace crg
 
 	//************************************************************************************************
 
+	RunnableGraph::FrameData::FrameData( GraphContext & ctx
+		, VkCommandPool pool
+		, std::string const & name )
+		: context{ &ctx }
+		, commandPool{ pool }
+		, fence{ ctx
+			, name
+			, { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT } }
+	{
+		if ( ctx.vkCreateSemaphore )
+		{
+			VkSemaphoreCreateInfo createInfo{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO
+				, nullptr
+				, 0u };
+			auto res = ctx.vkCreateSemaphore( ctx.device
+				, &createInfo
+				, ctx.allocator
+				, &semaphore );
+			checkVkResult( res, name + " - Semaphore creation" );
+			crgRegisterObject( ctx, name, semaphore );
+		}
+
+		if ( ctx.vkAllocateCommandBuffers )
+		{
+			VkCommandBufferAllocateInfo allocateInfo{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO
+				, nullptr
+				, commandPool
+				, VK_COMMAND_BUFFER_LEVEL_PRIMARY
+				, 1u };
+			auto res = ctx.vkAllocateCommandBuffers( ctx.device
+				, &allocateInfo
+				, &commandBuffer );
+			checkVkResult( res, name + " - CommandBuffer allocation" );
+			crgRegisterObject( ctx, name, commandBuffer );
+
+			VkCommandBufferBeginInfo beginInfo{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
+				, nullptr
+				, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+				, nullptr };
+			ctx.vkBeginCommandBuffer( commandBuffer, &beginInfo );
+			ctx.vkEndCommandBuffer( commandBuffer );
+		}
+	}
+
+	RunnableGraph::FrameData::FrameData( FrameData && rhs )noexcept
+		: context{ rhs.context }
+		, commandPool{ rhs.commandPool }
+		, commandBuffer{ rhs.commandBuffer }
+		, semaphore{ rhs.semaphore }
+		, fence{ std::move( rhs.fence ) }
+		, deletions{ std::move( rhs.deletions ) }
+		, pending{ rhs.pending }
+	{
+		rhs.commandBuffer = {};
+		rhs.semaphore = {};
+		rhs.pending = false;
+	}
+
+	RunnableGraph::FrameData::~FrameData()noexcept
+	{
+		if ( context->vkDestroySemaphore && semaphore )
+		{
+			crgUnregisterObject( *context, semaphore );
+			context->vkDestroySemaphore( context->device
+				, semaphore
+				, context->allocator );
+		}
+
+		if ( context->vkFreeCommandBuffers && commandBuffer )
+		{
+			crgUnregisterObject( *context, commandBuffer );
+			context->vkFreeCommandBuffers( context->device
+				, commandPool
+				, 1u
+				, &commandBuffer );
+		}
+	}
+
+	//************************************************************************************************
+
 	RunnableGraph::RunnableGraph( FrameGraph & graph
 		, GraphNodePtrArray nodes
 		, RootNode rootNode
-		, GraphContext & context )
+		, GraphContext & context
+		, uint32_t maxFramesInFlight )
 		: m_graph{ graph }
 		, m_context{ context }
 		, m_resources{ m_graph.getHandler(), m_context }
 		, m_nodes{ std::move( nodes ) }
 		, m_rootNode{ std::move( rootNode ) }
+		, m_maxFramesInFlight{ std::max( 1u, maxFramesInFlight ) }
 		, m_timerQueries{ m_context
-			, createQueryPool( m_context, m_graph.getName() + "TimerQueries", uint32_t( ( m_nodes.size() + 1u ) * 2u * 8u ) )
+			, createQueryPool( m_context, m_graph.getName() + "TimerQueries", uint32_t( ( m_nodes.size() + 1u ) * 2u * FramePassTimer::getQueryCount( m_maxFramesInFlight ) ) )
 			, []( GraphContext & ctx, VkQueryPool & object )noexcept
 			{
 				crgUnregisterObject( ctx, object );
@@ -280,45 +362,18 @@ namespace crg
 				ctx.vkDestroyCommandPool( ctx.device, object, ctx.allocator );
 				object = {};
 			} }
-		, m_fence{ m_context
-			, graph.getName() + "/Graph"
-			, { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT } }
-		, m_timer{ context, graph.getName() + "/Graph", TimerScope::eGraph, getTimerQueryPool(), getTimerQueryOffset() }
+		, m_timer{ context, graph.getName() + "/Graph", TimerScope::eGraph, getTimerQueryPool(), getTimerQueryOffset(), m_maxFramesInFlight }
 	{
 		auto name = m_graph.getName() + "/Graph";
+		m_frames.reserve( m_maxFramesInFlight );
 
-		if ( m_context.vkCreateSemaphore )
+		for ( uint32_t i = 0u; i < m_maxFramesInFlight; ++i )
 		{
-			VkSemaphoreCreateInfo createInfo{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO
-				, nullptr
-				, 0u };
-			auto res = context.vkCreateSemaphore( m_context.device
-				, &createInfo
-				, m_context.allocator
-				, &m_semaphore );
-			checkVkResult( res, name + " - Semaphore creation" );
-			crgRegisterObject( m_context, name, m_semaphore );
-		}
-
-		if ( m_context.vkAllocateCommandBuffers )
-		{
-			VkCommandBufferAllocateInfo allocateInfo{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO
-				, nullptr
+			m_frames.emplace_back( m_context
 				, getCommandPool()
-				, VK_COMMAND_BUFFER_LEVEL_PRIMARY
-				, 1u };
-			auto res = m_context.vkAllocateCommandBuffers( m_context.device
-				, &allocateInfo
-				, &m_commandBuffer );
-			checkVkResult( res, name + " - CommandBuffer allocation" );
-			crgRegisterObject( m_context, name, m_commandBuffer );
-
-			VkCommandBufferBeginInfo beginInfo{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
-				, nullptr
-				, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
-				, nullptr };
-			m_context.vkBeginCommandBuffer( m_commandBuffer, &beginInfo );
-			m_context.vkEndCommandBuffer( m_commandBuffer );
+				, ( m_maxFramesInFlight == 1u
+					? name
+					: name + "/Frame" + std::to_string( i ) ) );
 		}
 
 		Logger::logDebug( m_graph.getName() + " - Initialising resources" );
@@ -358,21 +413,28 @@ namespace crg
 
 	RunnableGraph::~RunnableGraph()noexcept
 	{
-		if ( m_context.vkDestroySemaphore && m_semaphore )
+		try
 		{
-			crgUnregisterObject( m_context, m_semaphore );
-			m_context.vkDestroySemaphore( m_context.device
-				, m_semaphore
-				, m_context.allocator );
+			waitIdle();
+		}
+		catch ( ... )
+		{
+			// Nothing to do here
 		}
 
-		if ( m_context.vkFreeCommandBuffers && m_commandBuffer )
+		m_frames.clear();
+	}
+
+	void RunnableGraph::waitIdle()
+	{
+		for ( auto & frame : m_frames )
 		{
-			crgUnregisterObject( m_context, m_commandBuffer );
-			m_context.vkFreeCommandBuffers( m_context.device
-				, getCommandPool()
-				, 1u
-				, &m_commandBuffer );
+			if ( frame.pending )
+			{
+				frame.fence.wait( 0xFFFFFFFFFFFFFFFFULL );
+			}
+
+			doReleaseFrame( frame );
 		}
 	}
 
@@ -399,14 +461,18 @@ namespace crg
 			recordContext.setNextPipelineState( ( *currPass )->getPipelineState()
 				, ( *currPass )->getImageLayouts() );
 			auto nextPass = std::next( currPass );
-			m_fence.wait( 0xFFFFFFFFFFFFFFFFULL );
-			m_context.vkResetCommandBuffer( m_commandBuffer, 0u );
+			auto & frame = m_frames[m_frameIndex];
+			// Wait for the GPU to be done with this frame slot (submitted maxFramesInFlight runs ago).
+			frame.fence.wait( 0xFFFFFFFFFFFFFFFFULL );
+			doReleaseFrame( frame );
+			auto commandBuffer = frame.commandBuffer;
+			m_context.vkResetCommandBuffer( commandBuffer, 0u );
 			VkCommandBufferBeginInfo beginInfo{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
 				, nullptr
 				, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
 				, nullptr };
-			m_context.vkBeginCommandBuffer( m_commandBuffer, &beginInfo );
-			m_timer.beginPass( m_commandBuffer, getName(), 0u );
+			m_context.vkBeginCommandBuffer( commandBuffer, &beginInfo );
+			m_timer.beginPass( commandBuffer, getName(), 0u );
 
 			while ( currPass != m_passes.end() )
 			{
@@ -425,12 +491,12 @@ namespace crg
 						, m_graph.getOutputLayoutStates() );
 				}
 
-				*it = pass->recordCurrentInto( recordContext, m_commandBuffer );
+				*it = pass->recordCurrentInto( recordContext, commandBuffer );
 				++it;
 			}
 
-			m_timer.endPass( m_commandBuffer );
-			m_context.vkEndCommandBuffer( m_commandBuffer );
+			m_timer.endPass( commandBuffer );
+			m_context.vkEndCommandBuffer( commandBuffer );
 		}
 
 		m_graph.registerFinalState( recordContext );
@@ -454,6 +520,11 @@ namespace crg
 	SemaphoreWaitArray RunnableGraph::run( SemaphoreWaitArray const & toWait
 		, VkQueue queue )
 	{
+		if ( m_maxFramesInFlight > 1u )
+		{
+			doReleaseFinishedFrames();
+		}
+
 		ResourceHandler const & handler = m_graph.getHandler();
 		for ( auto & pagedBuffer : handler.getPagedBuffers() )
 		{
@@ -472,22 +543,38 @@ namespace crg
 			pass->notifyPassRender();
 		}
 
+		auto & frame = m_frames[m_frameIndex];
 		VkSubmitInfo submitInfo{ VK_STRUCTURE_TYPE_SUBMIT_INFO
 			, nullptr
 			, uint32_t( m_cachedSemaphores.size() )
 			, m_cachedSemaphores.data()
 			, m_cachedDstStageMasks.data()
 			, 1u
-			, &m_commandBuffer
+			, &frame.commandBuffer
 			, 1u
-			, &m_semaphore };
-		m_fence.reset();
-		m_context.delQueue.clear( m_context );
+			, &frame.semaphore };
+		frame.fence.reset();
+
+		if ( m_maxFramesInFlight == 1u )
+		{
+			// The previous submission is complete (waited in record()), so the released objects can be destroyed now.
+			m_context.delQueue.clear( m_context );
+		}
+		else
+		{
+			// Previous frames may still use the released objects:
+			// destroy them once this frame's fence is signaled (that implies previous submissions to the queue are complete too).
+			m_context.delQueue.moveTo( frame.deletions );
+		}
+
 		m_context.vkQueueSubmit( queue
 			, 1u
 			, &submitInfo
-			, m_fence.getInternal() );
-		return { SemaphoreWait{ m_semaphore
+			, frame.fence.getInternal() );
+		frame.pending = true;
+		m_lastSubmittedFrame = m_frameIndex;
+		m_frameIndex = ( m_frameIndex + 1u ) % m_maxFramesInFlight;
+		return { SemaphoreWait{ frame.semaphore
 			, m_graph.getFinalStates().getCurrPipelineState().pipelineStage } };
 	}
 
@@ -608,5 +695,25 @@ namespace crg
 	{
 		assert( attach.isImage() );
 		return rungrf::getWrite( attach.imageAttach, samplerDesc, binding, 1u, index, *this );
+	}
+
+	void RunnableGraph::doReleaseFrame( FrameData & frame )
+	{
+		frame.pending = false;
+		frame.deletions.clear( m_context );
+	}
+
+	void RunnableGraph::doReleaseFinishedFrames()
+	{
+		// Release the deferred deletions of the frames the GPU is already done with,
+		// without waiting (helps with graphs that are seldom run).
+		for ( auto & frame : m_frames )
+		{
+			if ( frame.pending
+				&& frame.fence.getStatus() == VK_SUCCESS )
+			{
+				doReleaseFrame( frame );
+			}
+		}
 	}
 }

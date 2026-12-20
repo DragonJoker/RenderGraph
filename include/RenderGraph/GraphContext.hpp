@@ -837,6 +837,30 @@ namespace crg
 				func( context );
 			}
 		}
+		/**
+		*\brief
+		*	Moves all pending deletions to the end of \p dst, leaving this queue empty.
+		*/
+		void moveTo( DeletionQueue & dst )
+		{
+			if ( dst.m_toDelete.empty() )
+			{
+				dst.m_toDelete = std::move( m_toDelete );
+			}
+			else
+			{
+				dst.m_toDelete.insert( dst.m_toDelete.end()
+					, std::make_move_iterator( m_toDelete.begin() )
+					, std::make_move_iterator( m_toDelete.end() ) );
+			}
+
+			m_toDelete.clear();
+		}
+
+		bool empty()const noexcept
+		{
+			return m_toDelete.empty();
+		}
 
 	private:
 		DtorFuncArray m_toDelete;
@@ -940,9 +964,20 @@ namespace crg
 		*\brief
 		*	The deferred destruction queue.
 		*\remarks
-		*	Cleared by RunnableGraph::run, before each submission.
+		*	Emptied by RunnableGraph::run, at each submission.
+		*	With one frame in flight, the queued objects are destroyed immediately, since the previous submission is complete.
+		*	With more frames in flight, they are handed to the submitted frame, and destroyed once its fence is signaled
+		*	(at the latest when its slot is reused, or in RunnableGraph::waitIdle).
 		*/
 		DeletionQueue delQueue;
+		/**
+		*\brief
+		*	The default maximum number of frames a RunnableGraph compiled with this context can have in flight.
+		*\remarks
+		*	1 (the default) means that each RunnableGraph::run waits for the previous submission to complete before recording.
+		*	Can be overridden per graph, using FrameGraph::compile( GraphContext &, uint32_t ).
+		*/
+		uint32_t maxFramesInFlight{ 1u };
 
 #define DECL_vkFunction( name )\
 		PFN_vk##name vk##name{ nullptr }

@@ -10,6 +10,32 @@ namespace crg
 
 	//*********************************************************************************************
 
+	namespace fpt
+	{
+		static std::vector< FramePassTimer::Query > makeQueries( uint32_t baseQueryOffset
+			, uint32_t maxFramesInFlight )
+		{
+			std::vector< FramePassTimer::Query > result( FramePassTimer::getQueryRingSize( maxFramesInFlight ) );
+
+			for ( auto & query : result )
+			{
+				query.offset = baseQueryOffset;
+				baseQueryOffset += 2u;
+			}
+
+			return result;
+		}
+
+		static uint32_t getReadLag( uint32_t maxFramesInFlight )noexcept
+		{
+			// With a single frame in flight, the results are read from the last recorded frame (legacy behaviour).
+			// Otherwise, read the frame recorded maxFramesInFlight frames ago: RunnableGraph::run has waited for it.
+			return maxFramesInFlight > 1u ? maxFramesInFlight : 0u;
+		}
+	}
+
+	//*********************************************************************************************
+
 	FramePassTimerBlock::FramePassTimerBlock( FramePassTimer & timer )
 		: m_timer{ &timer }
 	{
@@ -35,33 +61,31 @@ namespace crg
 		, std::string const & name
 		, TimerScope scope
 		, VkQueryPool timerQueries
-		, uint32_t & baseQueryOffset )
+		, uint32_t & baseQueryOffset
+		, uint32_t maxFramesInFlight )
 		: m_context{ context }
 		, m_scope{ scope }
 		, m_name{ name }
 		, m_colour{ context.getNextRainbowColour() }
 		, m_timerQueries{ timerQueries }
-		, m_queries{ { { baseQueryOffset + 0u, false, false }
-			, { baseQueryOffset + 2u, false, false }
-			, { baseQueryOffset + 4u, false, false }
-			, { baseQueryOffset + 6u, false, false } } }
+		, m_queries{ fpt::makeQueries( baseQueryOffset, std::max( 1u, maxFramesInFlight ) ) }
+		, m_readLag{ fpt::getReadLag( std::max( 1u, maxFramesInFlight ) ) }
 	{
-		baseQueryOffset += 8u;
+		baseQueryOffset += getQueryCount( std::max( 1u, maxFramesInFlight ) );
 	}
 
 	FramePassTimer::FramePassTimer( GraphContext & context
 		, std::string const & name
-		, TimerScope scope )
+		, TimerScope scope
+		, uint32_t maxFramesInFlight )
 		: m_context{ context }
 		, m_scope{ scope }
 		, m_name{ name }
 		, m_colour{ context.getNextRainbowColour() }
-		, m_timerQueries{ createQueryPool( context, name, 8u ) }
+		, m_timerQueries{ createQueryPool( context, name, getQueryCount( std::max( 1u, maxFramesInFlight ) ) ) }
 		, m_ownPool{ true }
-		, m_queries{ { { 0u, false, false }
-			, { 2u, false, false }
-			, { 4u, false, false }
-			, { 6u, false, false } } }
+		, m_queries{ fpt::makeQueries( 0u, std::max( 1u, maxFramesInFlight ) ) }
+		, m_readLag{ fpt::getReadLag( std::max( 1u, maxFramesInFlight ) ) }
 	{
 	}
 
@@ -149,7 +173,9 @@ namespace crg
 		auto before = Clock::now();
 		m_gpuTime = 0ns;
 
-		if ( auto & query = m_queries[m_queryIndex];
+		auto ringSize = uint32_t( m_queries.size() );
+
+		if ( auto & query = m_queries[( m_queryIndex + ringSize - m_readLag ) % ringSize];
 			query.started && query.written )
 		{
 			std::array< uint64_t, 2u > values{ 0u, 0u };

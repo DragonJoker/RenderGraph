@@ -275,6 +275,67 @@ TEST( Bases, Fence )
 	testEnd()
 }
 
+namespace
+{
+	uint32_t g_lastReadQuery = ~0u;
+	uint32_t g_readQueryCount = 0u;
+}
+
+TEST( Bases, FramePassTimerFramesInFlight )
+{
+	testBegin( "testFramePassTimerFramesInFlight" )
+	auto & context = getContext();
+	auto save = context.vkGetQueryPoolResults;
+	context.vkGetQueryPoolResults = PFN_vkGetQueryPoolResults( []( VkDevice, VkQueryPool, uint32_t firstQuery, uint32_t, size_t, void *, VkDeviceSize, VkQueryResultFlags )
+		{
+			g_lastReadQuery = firstQuery;
+			++g_readQueryCount;
+			return VK_SUCCESS;
+		} );
+	auto frame = []( crg::FramePassTimer & timer )
+		{
+			timer.beginPass( VkCommandBuffer{}, "test", 0u );
+			timer.endPass( VkCommandBuffer{} );
+			timer.notifyPassRender();
+		};
+	{
+		// One frame in flight: the last recorded frame is read.
+		crg::FramePassTimer timer{ context, "test1", crg::TimerScope::eUpdate };
+		g_readQueryCount = 0u;
+		frame( timer );
+		timer.retrieveGpuTime();
+		checkEqual( g_readQueryCount, 1u )
+		checkEqual( g_lastReadQuery, 2u )
+		frame( timer );
+		timer.retrieveGpuTime();
+		checkEqual( g_readQueryCount, 2u )
+		checkEqual( g_lastReadQuery, 4u )
+	}
+	{
+		// Three frames in flight: the frame recorded three frames ago is read, nothing before.
+		crg::FramePassTimer timer{ context, "test3", crg::TimerScope::eUpdate, 3u };
+		g_readQueryCount = 0u;
+
+		for ( uint32_t i = 0u; i < 3u; ++i )
+		{
+			frame( timer );
+			timer.retrieveGpuTime();
+			checkEqual( g_readQueryCount, 0u )
+		}
+
+		frame( timer );
+		timer.retrieveGpuTime();
+		checkEqual( g_readQueryCount, 1u )
+		checkEqual( g_lastReadQuery, 2u )
+		frame( timer );
+		timer.retrieveGpuTime();
+		checkEqual( g_readQueryCount, 2u )
+		checkEqual( g_lastReadQuery, 4u )
+	}
+	context.vkGetQueryPoolResults = save;
+	testEnd()
+}
+
 TEST( Bases, FramePassTimer )
 {
 	testBegin( "testFramePassTimer" )
