@@ -22,18 +22,18 @@ namespace crg
 		*\brief
 		*	Constructor.
 		*\remarks
-		*	The resulting message is formatted as "file:line - text".
-		*\param[in] text
-		*	The error text.
+		*	The resulting message is formatted as "file:line - desc".
+		*\param[in] desc
+		*	The error description.
 		*\param[in] file
 		*	The source file where the exception is thrown.
 		*\param[in] line
 		*	The source line where the exception is thrown.
 		*/
-		Exception( std::string const & text
+		Exception( std::string const & desc
 			, std::string const & file
 			, int line )
-			: text{ file + ":" + std::to_string( line ) + " - " + text }
+			: text{ file + ":" + std::to_string( line ) + " - " + desc }
 		{
 		}
 
