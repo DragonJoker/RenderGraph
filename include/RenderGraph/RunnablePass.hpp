@@ -157,6 +157,11 @@ namespace crg
 		CRG_API VkResult wait( uint64_t timeout );
 		/**
 		*\return
+		*	VK_SUCCESS if the fence is signaled, VK_NOT_READY if not, or an error.
+		*/
+		CRG_API VkResult getStatus()const;
+		/**
+		*\return
 		*	The Vulkan fence.
 		*/
 		VkFence getInternal()const noexcept

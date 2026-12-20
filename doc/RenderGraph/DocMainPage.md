@@ -40,6 +40,45 @@ Working with RenderGraph has two phases.
 - crg::RunnableGraph::run submits the recorded work to a queue and returns the
   semaphores to wait on.
 
+Frames in flight
+----------------
+
+By default, crg::RunnableGraph::run waits for the graph's previous submission to
+complete before it records the next one. To let the CPU record up to N frames ahead
+of the GPU, set crg::GraphContext::maxFramesInFlight before compiling the graphs,
+or call `crg::FrameGraph::compile( context, N )` for a single graph.
+
+- Each frame in flight has its own command buffer, fence and signal semaphore.
+  crg::RunnableGraph::run only waits for the submission that last used the current
+  slot, then moves on to the next one.
+- crg::RunnableGraph::getFrameIndex gives the slot the next record or run will use.
+  crg::RunnableGraph::getFence returns the last submitted frame's fence, and
+  `getFence( index )` returns a given slot's fence.
+- Objects released through crg::GraphContext::delQueue are destroyed once the GPU
+  is done with the frames that may still use them.
+- crg::RunnableGraph::waitIdle waits for every submitted frame. The destructor calls
+  it. Call it yourself before you destroy or change resources that frames still in
+  flight may use.
+- The graph doesn't duplicate resources that the host writes every frame, such as
+  mapped uniform buffers. Use crg::RunnableGraph::getFrameIndex to pick the
+  per-frame copy.
+- crg::FramePassTimer::retrieveGpuTime returns the GPU time of the frame recorded
+  N frames ago, which is already complete, so reading it doesn't stall the CPU.
+
+~~~{.cpp}
+context.maxFramesInFlight = 2u;
+auto runnable = graph.compile( context );
+
+while ( rendering )
+{
+	updateUniforms( uniformBuffers[runnable->getFrameIndex()] );
+	auto toWait = runnable->run( queue );
+	present( toWait );
+}
+
+runnable->waitIdle();
+~~~
+
 Ready-made runnable passes
 --------------------------
 

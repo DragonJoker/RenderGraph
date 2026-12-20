@@ -387,6 +387,19 @@ namespace crg
 		return res;
 	}
 
+	VkResult Fence::getStatus()const
+	{
+		VkResult res = VK_SUCCESS;
+
+		if ( m_fence && m_context->vkGetFenceStatus )
+		{
+			res = m_context->vkGetFenceStatus( m_context->device
+				, m_fence );
+		}
+
+		return res;
+	}
+
 	//*********************************************************************************************
 
 	RunnablePass::PassData::PassData( RunnableGraph & grh
@@ -443,7 +456,7 @@ namespace crg
 		, m_callbacks{ std::move( callbacks ) }
 		, m_ruConfig{ std::move( ruConfig ) }
 		, m_pipelineState{ m_callbacks.getPipelineState() }
-		, m_timer{ context, pass.getGroupName(), TimerScope::ePass, graph.getTimerQueryPool(), graph.getTimerQueryOffset() }
+		, m_timer{ context, pass.getGroupName(), TimerScope::ePass, graph.getTimerQueryPool(), graph.getTimerQueryOffset(), graph.getMaxFramesInFlight() }
 	{
 		for ( uint32_t i = 0u; i < m_ruConfig.maxPassCount; ++i )
 		{

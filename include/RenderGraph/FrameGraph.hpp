@@ -223,12 +223,27 @@ namespace crg
 		*	Builds the nodes graph from the passes attachments, then creates the RunnableGraph,
 		*	which creates the graph's images and views, and the runnable passes.
 		*	Throws an Exception if no pass has been registered.
+		*	Uses GraphContext::maxFramesInFlight as the maximum number of frames in flight.
 		*\param[in] context
 		*	The context used to create the Vulkan objects.
 		*\return
 		*	The runnable graph.
 		*/
 		CRG_API RunnableGraphPtr compile( GraphContext & context );
+		/**
+		*\brief
+		*	Compiles the graph.
+		*\details
+		*	Same as compile( GraphContext & ), but overrides GraphContext::maxFramesInFlight for this graph.
+		*\param[in] context
+		*	The context used to create the Vulkan objects.
+		*\param[in] maxFramesInFlight
+		*	The maximum number of frames the runnable graph can have in flight (clamped to at least 1).
+		*\return
+		*	The runnable graph.
+		*/
+		CRG_API RunnableGraphPtr compile( GraphContext & context
+			, uint32_t maxFramesInFlight );
 		/**@}*/
 		/**
 		*\name

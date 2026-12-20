@@ -2295,4 +2295,143 @@ TEST( RenderGraph, DisabledPasses )
 	testEnd()
 }
 
+namespace
+{
+	crg::FramePass & createFramesInFlightPass( test::TestCounts & testCounts
+		, crg::FrameGraph & graph )
+	{
+		auto rt = graph.createImageId( test::createImage( "rt", crg::PixelFormat::eR32G32B32A32_SFLOAT ) );
+		auto rtv = graph.createViewId( test::createView( "rtv", rt ) );
+		auto & pass = graph.createPass( "pass"
+			, [&testCounts]( crg::FramePass const & framePass
+				, crg::GraphContext & context
+				, crg::RunnableGraph & runGraph )
+			{
+				return createDummy( testCounts
+					, framePass, context, runGraph, crg::PipelineStageFlags::eFragmentShader );
+			} );
+		pass.addOutputColourTarget( rtv );
+		return pass;
+	}
+}
+
+TEST( RenderGraph, FramesInFlightSetting )
+{
+	testBegin( "testFramesInFlightSetting" )
+	crg::ResourceHandler handler;
+	crg::FrameGraph graph{ handler, testCounts.testName };
+	createFramesInFlightPass( testCounts, graph );
+	auto & context = getContext();
+	checkEqual( context.maxFramesInFlight, 1u )
+	{
+		auto runnable = graph.compile( context );
+		checkEqual( runnable->getMaxFramesInFlight(), 1u )
+		checkEqual( runnable->getFrameIndex(), 0u )
+		test::checkRunnable( testCounts, runnable );
+		checkEqual( runnable->getFrameIndex(), 0u )
+	}
+	{
+		context.maxFramesInFlight = 2u;
+		auto runnable = graph.compile( context );
+		context.maxFramesInFlight = 1u;
+		checkEqual( runnable->getMaxFramesInFlight(), 2u )
+	}
+	{
+		auto runnable = graph.compile( context, 0u );
+		checkEqual( runnable->getMaxFramesInFlight(), 1u )
+	}
+	checkEqual( crg::FramePassTimer::getQueryCount( 1u ), 8u )
+	checkEqual( crg::FramePassTimer::getQueryCount( 3u ), 8u )
+	checkEqual( crg::FramePassTimer::getQueryCount( 4u ), 10u )
+	testEnd()
+}
+
+TEST( RenderGraph, FramesInFlightRotation )
+{
+	testBegin( "testFramesInFlightRotation" )
+	crg::ResourceHandler handler;
+	crg::FrameGraph graph{ handler, testCounts.testName };
+	createFramesInFlightPass( testCounts, graph );
+	auto runnable = graph.compile( getContext(), 3u );
+	checkEqual( runnable->getMaxFramesInFlight(), 3u )
+	checkEqual( runnable->getFrameIndex(), 0u )
+
+	std::vector< VkSemaphore > semaphores;
+	std::vector< VkFence > fences;
+
+	for ( uint32_t i = 0u; i < 4u; ++i )
+	{
+		auto toWait = runnable->run( VkQueue{} );
+		require( toWait.size() == 1u )
+		semaphores.push_back( toWait.front().semaphore );
+		fences.push_back( runnable->getFence().getInternal() );
+		checkEqual( runnable->getFrameIndex(), ( i + 1u ) % 3u )
+		check( runnable->getFence().getInternal() == runnable->getFence( i ).getInternal() )
+	}
+
+	// Each frame in flight has its own semaphore and fence...
+	check( semaphores[0] != semaphores[1] )
+	check( semaphores[1] != semaphores[2] )
+	check( semaphores[0] != semaphores[2] )
+	check( fences[0] != fences[1] )
+	check( fences[1] != fences[2] )
+	check( fences[0] != fences[2] )
+	// ... and they are reused after maxFramesInFlight frames.
+	check( semaphores[3] == semaphores[0] )
+	check( fences[3] == fences[0] )
+	checkNoThrow( runnable->waitIdle() )
+	testEnd()
+}
+
+TEST( RenderGraph, FramesInFlightDeferredDeletion )
+{
+	testBegin( "testFramesInFlightDeferredDeletion" )
+	crg::ResourceHandler handler;
+	crg::FrameGraph graph{ handler, testCounts.testName };
+	createFramesInFlightPass( testCounts, graph );
+	auto & context = getContext();
+	{
+		// Single frame in flight: legacy behaviour, released objects are destroyed at submit time.
+		auto runnable = graph.compile( context, 1u );
+		bool deleted{};
+		context.delQueue.push( [&deleted]( crg::GraphContext & ){ deleted = true; } );
+		runnable->run( VkQueue{} );
+		check( deleted )
+	}
+	{
+		// Several frames in flight: released objects are destroyed once the submitting frame is known to be complete.
+		auto runnable = graph.compile( context, 2u );
+		runnable->run( VkQueue{} );
+		bool deleted{};
+		context.delQueue.push( [&deleted]( crg::GraphContext & ){ deleted = true; } );
+		runnable->run( VkQueue{} );
+		check( !deleted )
+		check( context.delQueue.empty() )
+		// The test context reports fences as signaled, so the next run releases the finished frame.
+		runnable->run( VkQueue{} );
+		check( deleted )
+	}
+	{
+		auto runnable = graph.compile( context, 3u );
+		bool deleted{};
+		context.delQueue.push( [&deleted]( crg::GraphContext & ){ deleted = true; } );
+		runnable->run( VkQueue{} );
+		check( !deleted )
+		runnable->waitIdle();
+		check( deleted )
+	}
+	{
+		bool deleted{};
+		{
+			auto runnable = graph.compile( context, 3u );
+			context.delQueue.push( [&deleted]( crg::GraphContext & ){ deleted = true; } );
+			runnable->run( VkQueue{} );
+			check( !deleted )
+		}
+		// Destroying the runnable graph releases its pending deletions.
+		check( deleted )
+	}
+	testEnd()
+}
+
 testSuiteMain()
