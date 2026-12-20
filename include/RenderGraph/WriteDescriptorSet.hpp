@@ -105,10 +105,10 @@ namespace crg
 			, uint32_t dstArrayElement
 			, uint32_t descriptorCount
 			, VkDescriptorType descriptorType
-			, VkDescriptorImageInfo const * imageInfo
-			, VkDescriptorBufferInfo const * bufferInfo
-			, VkBufferView const * texelBufferView )
-			: vk{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, dstBinding, dstArrayElement, descriptorCount, descriptorType, imageInfo, bufferInfo, texelBufferView }
+			, VkDescriptorImageInfo const * pimageInfo
+			, VkDescriptorBufferInfo const * pbufferInfo
+			, VkBufferView const * ptexelBufferView )
+			: vk{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, dstBinding, dstArrayElement, descriptorCount, descriptorType, pimageInfo, pbufferInfo, ptexelBufferView }
 			, needsUpdate{ false }
 		{
 		}
