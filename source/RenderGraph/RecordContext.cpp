@@ -212,7 +212,13 @@ namespace crg
 
 			if ( !pass->isEnabled() )
 			{
+				// Implicit actions record commands directly, their barriers must not be deferred.
+				auto wasBatching = m_isBatching;
+				if ( wasBatching )
+					flushBatchBarriers( commandBuffer );
 				action( *this, commandBuffer, index );
+				if ( wasBatching )
+					beginBatchBarriers();
 			}
 		}
 	}
@@ -238,7 +244,12 @@ namespace crg
 
 			if ( !pass->isEnabled() )
 			{
+				auto wasBatching = m_isBatching;
+				if ( wasBatching )
+					flushBatchBarriers( commandBuffer );
 				action( *this, commandBuffer, index );
+				if ( wasBatching )
+					beginBatchBarriers();
 			}
 		}
 	}
