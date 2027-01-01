@@ -10,8 +10,10 @@
 #include <RenderGraph/RunnablePasses/GenerateMipmaps.hpp>
 #include <RenderGraph/RunnablePasses/RenderMeshConfig.hpp>
 
+#include <set>
 #include <sstream>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -878,6 +880,80 @@ TEST( Bases, PagedBuffers )
 		checkEqual( crg::getBufferPageRange( bufferId, crg::BufferSubresourceRange{ getSize( bufferId ), VK_WHOLE_SIZE } ), std::make_pair( 2u, 0u ) )
 		checkEqual( crg::getBufferPageRange( bufferId, crg::BufferSubresourceRange{ bufferId.data->info.size, VK_WHOLE_SIZE } ), std::make_pair( 1u, 1u ) )
 	}
+	testEnd()
+}
+
+TEST( Bases, ViewIdsLookup )
+{
+	testBegin( "testViewIdsLookup" )
+	crg::ResourceHandler handler;
+	auto const format = crg::PixelFormat::eR16G16B16A16_SFLOAT;
+	auto image1 = handler.createImageId( test::createImage( "image1", format, 4u, 4u ) );
+	auto image2 = handler.createImageId( test::createImage( "image2", format, 4u, 4u ) );
+	std::vector< crg::ImageViewData > images;
+
+	for ( auto const & image : { image1, image2 } )
+		for ( uint32_t level = 0u; level < 4u; ++level )
+			for ( uint32_t layer = 0u; layer < 4u; ++layer )
+				images.push_back( test::createView( "view", image, format, level, 1u, layer, 1u ) );
+
+	auto other = images.front();
+	other.info.flags = crg::ImageViewCreateFlags::eFragmentDensityMapDynamic;
+	images.push_back( other );
+	other = images.front();
+	other.info.viewType = crg::ImageViewType::e2DArray;
+	images.push_back( other );
+	other = images.front();
+	other.info.format = crg::PixelFormat::eR32G32_SFLOAT;
+	images.push_back( other );
+	other = images.front();
+	other.info.subresourceRange.aspectMask = crg::ImageAspectFlags::eDepth;
+	images.push_back( other );
+	other = images.front();
+	other.info.subresourceRange.levelCount = 2u;
+	images.push_back( other );
+	other = images.front();
+	other.info.subresourceRange.layerCount = 2u;
+	images.push_back( other );
+
+	auto buffer1 = handler.createBufferId( test::createBuffer( "buffer1" ) );
+	auto buffer2 = handler.createBufferId( test::createBuffer( "buffer2" ) );
+	std::vector< crg::BufferViewData > buffers;
+
+	for ( auto const & buffer : { buffer1, buffer2 } )
+		for ( auto bufferFormat : { crg::PixelFormat::eUNDEFINED, format } )
+			for ( crg::DeviceSize offset = 0u; offset < 4u; ++offset )
+				for ( crg::DeviceSize size = 1u; size < 4u; ++size )
+					buffers.push_back( crg::BufferViewData{ "view", buffer, crg::BufferSubresourceRange{ offset, size }, bufferFormat } );
+
+	auto checkViews = [&]( auto const & views )
+		{
+			std::set< uint32_t > ids;
+
+			for ( auto const & view : views )
+			{
+				auto id = handler.createViewId( view );
+				check( *id.data == view )
+				ids.insert( id.id );
+			}
+
+			// Each different view has its own ID...
+			checkEqual( ids.size(), views.size() )
+
+			// ... and the same view, even with another name, always has the same one.
+			for ( auto view : views )
+			{
+				auto id = handler.createViewId( view );
+				view.name = "other";
+				auto sameId = handler.createViewId( view );
+				check( id == sameId )
+				check( id.data == sameId.data )
+				check( *id.data == view )
+				check( ids.find( id.id ) != ids.end() )
+			}
+		};
+	checkViews( images );
+	checkViews( buffers );
 	testEnd()
 }
 

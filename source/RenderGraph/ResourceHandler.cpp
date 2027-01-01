@@ -160,6 +160,32 @@ namespace crg
 
 	//*********************************************************************************************
 
+	bool ResourceHandler::ViewDataLess::operator()( BufferViewData const & lhs
+		, BufferViewData const & rhs )const noexcept
+	{
+		if ( lhs.buffer.id != rhs.buffer.id )
+			return lhs.buffer.id < rhs.buffer.id;
+		if ( lhs.info.format != rhs.info.format )
+			return lhs.info.format < rhs.info.format;
+		return lhs.info.subresourceRange < rhs.info.subresourceRange;
+	}
+
+	bool ResourceHandler::ViewDataLess::operator()( ImageViewData const & lhs
+		, ImageViewData const & rhs )const noexcept
+	{
+		if ( lhs.image.id != rhs.image.id )
+			return lhs.image.id < rhs.image.id;
+		if ( lhs.info.flags != rhs.info.flags )
+			return lhs.info.flags < rhs.info.flags;
+		if ( lhs.info.viewType != rhs.info.viewType )
+			return lhs.info.viewType < rhs.info.viewType;
+		if ( lhs.info.format != rhs.info.format )
+			return lhs.info.format < rhs.info.format;
+		return lhs.info.subresourceRange < rhs.info.subresourceRange;
+	}
+
+	//*********************************************************************************************
+
 	ResourceHandler::~ResourceHandler()noexcept
 	{
 		for ( auto const & [data, _] : m_bufferViews )
@@ -216,12 +242,7 @@ namespace crg
 	BufferViewId ResourceHandler::createViewId( BufferViewData const & view )
 	{
 		lock_type lock( m_bufferViewsMutex );
-		auto it = std::find_if( m_bufferViewIds.begin()
-			, m_bufferViewIds.end()
-			, [&view]( BufferViewIdDataOwnerCont::value_type const & lookup )
-			{
-				return *lookup.second == view;
-			} );
+		auto it = m_bufferViewIds.find( view );
 		BufferViewId result{};
 
 		if ( it == m_bufferViewIds.end() )
@@ -310,12 +331,7 @@ namespace crg
 	ImageViewId ResourceHandler::createViewId( ImageViewData const & view )
 	{
 		lock_type lock( m_imageViewsMutex );
-		auto it = std::find_if( m_imageViewIds.begin()
-			, m_imageViewIds.end()
-			, [&view]( ImageViewIdDataOwnerCont::value_type const & lookup )
-			{
-				return *lookup.second == view;
-			} );
+		auto it = m_imageViewIds.find( view );
 		ImageViewId result{};
 
 		if ( it == m_imageViewIds.end() )

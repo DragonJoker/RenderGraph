@@ -223,15 +223,49 @@ namespace crg
 
 		template< typename DataT >
 		using IdDataOwnerCont = std::map< Id< DataT >, std::unique_ptr< DataT > >;
+		/**
+		*\brief
+		*	Orders the view IDs by the content of their data, to quickly find the ID of a view from its data.
+		*\remarks
+		*	Uses the same members as the equality operators of the view data.
+		*/
+		struct ViewDataLess
+		{
+			using is_transparent = void;
+
+			CRG_API bool operator()( BufferViewData const & lhs, BufferViewData const & rhs )const noexcept;
+			CRG_API bool operator()( ImageViewData const & lhs, ImageViewData const & rhs )const noexcept;
+
+			template< typename DataT >
+			bool operator()( Id< DataT > const & lhs, Id< DataT > const & rhs )const noexcept
+			{
+				return ( *this )( *lhs.data, *rhs.data );
+			}
+
+			template< typename DataT >
+			bool operator()( Id< DataT > const & lhs, DataT const & rhs )const noexcept
+			{
+				return ( *this )( *lhs.data, rhs );
+			}
+
+			template< typename DataT >
+			bool operator()( DataT const & lhs, Id< DataT > const & rhs )const noexcept
+			{
+				return ( *this )( lhs, *rhs.data );
+			}
+		};
+
+		template< typename DataT >
+		using ViewIdDataOwnerCont = std::map< Id< DataT >, std::unique_ptr< DataT >, ViewDataLess >;
 
 		using BufferIdDataOwnerCont = IdDataOwnerCont< BufferData >;
-		using BufferViewIdDataOwnerCont = IdDataOwnerCont< BufferViewData >;
+		using BufferViewIdDataOwnerCont = ViewIdDataOwnerCont< BufferViewData >;
 		using BufferPtr = std::unique_ptr< Buffer >;
 		using BufferMap = std::map< BufferId, BufferPtr >;
 		using BufferViewMap = std::map< BufferViewId, VkBufferView >;
 
 		using ImageIdDataOwnerCont = IdDataOwnerCont< ImageData >;
-		using ImageViewIdDataOwnerCont = IdDataOwnerCont< ImageViewData >;
+		using ImageViewIdDataOwnerCont = ViewIdDataOwnerCont< ImageViewData >;
 		using ImagePtr = std::unique_ptr< Image >;
 		using ImageMap = std::map< ImageId, ImagePtr >;
 		using ImageViewMap = std::map< ImageViewId, VkImageView >;
